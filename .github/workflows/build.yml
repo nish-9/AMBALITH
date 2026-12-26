@@ -1,0 +1,175 @@
+name: Build Ambalith Launcher
+# Unofficial modified version of Zalith Launcher 2 by MovTery and contributors (GPL-3.0)
+# https://github.com/ZalithLauncher/ZalithLauncher2
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ZalithLauncher/ZalithLauncher2
+          ref: be191e5d7c318ce0d8bb99ece44e6d91d7dadd79
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Rebrand
+        run: |
+          cat > /tmp/rebrand.py <<'PY'
+          import base64, pathlib, re
+          ICON = """
+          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
+          P1oy3utGlFASL0idG4zZwAAA
+          """
+          def edit(path, old, new, count=1):
+              p = pathlib.Path(path); t = p.read_text(encoding="utf-8")
+              assert old in t, f"not found in {path}: {old}"
+              p.write_text(t.replace(old, new, count), encoding="utf-8")
+
+          app = "ZalithLauncher/"
+          res = app + "src/main/res/"
+          for key, val in [("launcher_name", "AmbalithLauncher"), ("launcher_app_name", "Ambalith Launcher"), ("launcher_short_name", "Ambalith")]:
+              p = pathlib.Path(app + "gradle.properties")
+              t, n = re.subn(rf"(?m)^{key}=.*$", f"{key}={val}", p.read_text(encoding="utf-8"))
+              assert n == 1, key
+              p.write_text(t, encoding="utf-8")
+
+          g = app + "build.gradle.kts"
+          edit(g, "applicationId = zalithPackageName", 'applicationId = "com.ambalith.launcher"')
+          edit(g, 'signingConfig = signingConfigs.getByName("releaseBuild")', 'signingConfig = signingConfigs.getByName("debugBuild")')
+
+          data = base64.b64decode("".join(ICON.split()))
+          for name in ["ic_launcher_foreground", "img_launcher"]:
+              old = list(pathlib.Path(res).glob(f"drawable*/{name}.*"))
+              assert old, name
+              for f in old: f.unlink()
+              d = pathlib.Path(res + "drawable-nodpi"); d.mkdir(exist_ok=True)
+              (d / f"{name}.webp").write_bytes(data)
+          for f in pathlib.Path(res + "mipmap-anydpi-v26").glob("*.xml"):
+              edit(f, '<monochrome android:drawable="@drawable/ic_launcher_monochrome" />', "")
+
+          m = app + "src/main/java/com/movtery/zalithlauncher/ui/screens/main/MainScreen.kt"
+          edit(m, "                TaskMenu(\n",
+               '                androidx.compose.material3.Text(\n'
+               '                    text = "Unofficial modified version",\n'
+               '                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),\n'
+               '                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall\n'
+               '                )\n\n'
+               '                TaskMenu(\n')
+          print("Rebrand applied")
+          PY
+          python3 /tmp/rebrand.py
+      - name: Set up Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleRelease -Darch=arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AmbalithLauncher-arm64
+          path: ZalithLauncher/build/outputs/apk/release/*.apk
